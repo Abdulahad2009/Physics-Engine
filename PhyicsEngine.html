@@ -1,0 +1,1943 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Physics Engine</title>
+    <style>
+      :root {
+        --bg: #1e1f24;
+        --bg-soft: #252631;
+        --text: #f4f7fb;
+        --muted: #aeb3c2;
+        --accent: #4f8cff;
+        --accent-strong: #2d6df6;
+        --border: rgba(79, 140, 255, 0.35);
+        --shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+        --panel-bg: rgba(255, 255, 255, 0.08);
+      }
+
+      /* Global styles */
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif;
+        background: linear-gradient(135deg, var(--bg), var(--bg-soft));
+        color: var(--text);
+        overflow-x: hidden;
+        position: relative;
+      }
+
+      button {
+        font: inherit;
+      }
+
+      .site-shell {
+        position: relative;
+        z-index: 1;
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 40px 22px 56px;
+      }
+
+      /* Home layout */
+      .home-page {
+        display: block;
+      }
+
+      .hero {
+        text-align: center;
+        margin-bottom: 56px;
+      }
+
+      .hero-title {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.15em;
+        margin: 0 0 12px;
+        font-size: clamp(2.2rem, 5vw, 3.6rem);
+        letter-spacing: 0.04em;
+        font-weight: 800;
+        background: linear-gradient(90deg, #f7f9fc 0%, #b7d6ff 45%, #6aa7ff 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        text-shadow: 0 0 24px rgba(79, 140, 255, 0.16);
+      }
+
+      .title-word {
+        display: inline-flex;
+        align-items: center;
+      }
+
+      .hero p {
+        margin: 0 auto;
+        max-width: 700px;
+        color: var(--muted);
+        font-size: 1.05rem;
+        line-height: 1.65;
+      }
+
+      /* Cards */
+      .sim-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 24px;
+        align-items: stretch;
+      }
+
+      .sim-card {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 220px;
+        padding: 28px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 24px;
+        background: var(--panel-bg);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        box-shadow: var(--shadow);
+        color: var(--text);
+        text-align: center;
+        cursor: pointer;
+        transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+      }
+
+      .sim-card:hover,
+      .sim-card:focus-visible,
+      .sim-card.drag-active {
+        transform: translateY(-4px) scale(1.02);
+        border-color: var(--accent);
+        box-shadow: 0 0 0 1px var(--accent), 0 0 24px rgba(79, 140, 255, 0.22);
+        background: rgba(79, 140, 255, 0.12);
+        outline: none;
+      }
+
+      .sim-card h2 {
+        margin: 0;
+        font-size: 1.15rem;
+        font-weight: 600;
+      }
+
+      /* Simulation pages */
+      .sim-page {
+        display: none;
+      }
+
+      .sim-page.active {
+        display: block;
+      }
+
+      .page-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 24px;
+      }
+
+      .page-header h2 {
+        margin: 0;
+        font-size: clamp(1.5rem, 2.5vw, 2rem);
+      }
+
+      .back-btn {
+        width: 44px;
+        height: 44px;
+        border: 1px solid var(--border);
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.05);
+        color: var(--text);
+        cursor: pointer;
+        transition: background 180ms ease, border-color 180ms ease, transform 180ms ease;
+      }
+
+      .back-btn:hover,
+      .back-btn:focus-visible {
+        transform: scale(1.05);
+        border-color: var(--accent);
+        background: rgba(79, 140, 255, 0.14);
+        outline: none;
+      }
+
+      .placeholder {
+        min-height: 420px;
+        border: 1px dashed rgba(255, 255, 255, 0.16);
+        border-radius: 20px;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        color: var(--muted);
+        background: rgba(255, 255, 255, 0.03);
+      }
+
+      /* Decorative lab graphics */
+      .lab-background {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 0;
+        overflow: hidden;
+        opacity: 1;
+        transition: opacity 200ms ease;
+      }
+
+      .lab-background.hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .lab-sprite {
+        position: absolute;
+        opacity: 0.18;
+        filter: drop-shadow(0 0 10px rgba(79, 140, 255, 0.16));
+      }
+
+      .lab-sprite svg {
+        width: 100%;
+        height: 100%;
+      }
+
+      .sprite-1 {
+        top: 8%;
+        left: 4%;
+        width: 90px;
+        height: 90px;
+      }
+
+      .sprite-2 {
+        top: 18%;
+        right: 6%;
+        width: 100px;
+        height: 100px;
+      }
+
+      .sprite-3 {
+        bottom: 12%;
+        left: 10%;
+        width: 110px;
+        height: 110px;
+      }
+
+      .sprite-4 {
+        bottom: 8%;
+        right: 8%;
+        width: 95px;
+        height: 95px;
+      }
+
+      .sprite-5 {
+        top: 42%;
+        left: 6%;
+        width: 85px;
+        height: 85px;
+      }
+
+      .sprite-6 {
+        top: 55%;
+        right: 5%;
+        width: 105px;
+        height: 105px;
+      }
+
+      .sprite-7 {
+        top: 28%;
+        left: 18%;
+        width: 75px;
+        height: 75px;
+      }
+
+      .sprite-8 {
+        bottom: 22%;
+        right: 12%;
+        width: 88px;
+        height: 88px;
+      }
+
+      /* Two-Body Collision Simulator */
+      .sim-container {
+        display: flex;
+        gap: 24px;
+        align-items: flex-start;
+        margin-top: 16px;
+      }
+
+      .canvas-wrapper {
+        flex: 1;
+        min-width: 0;
+      }
+
+      canvas {
+        width: 100%;
+        height: auto;
+        display: block;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.02);
+      }
+
+      .control-panel {
+        width: 340px;
+        flex-shrink: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .ball-controls-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .control-group {
+        background: rgba(255, 255, 255, 0.05);
+        padding: 10px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      .control-group h3 {
+        margin: 0 0 8px 0;
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: var(--accent);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+
+      .control-item {
+        margin-bottom: 7px;
+      }
+
+      .control-item:last-child {
+        margin-bottom: 0;
+      }
+
+      .control-label {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.75rem;
+        color: var(--muted);
+        margin-bottom: 2px;
+      }
+
+      .control-value {
+        color: var(--accent);
+        font-weight: 600;
+      }
+
+      input[type="range"] {
+        width: 100%;
+        height: 4px;
+        border-radius: 2px;
+        background: rgba(255, 255, 255, 0.1);
+        outline: none;
+        -webkit-appearance: none;
+        appearance: none;
+      }
+
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: var(--accent);
+        cursor: pointer;
+        box-shadow: 0 0 6px rgba(79, 140, 255, 0.4);
+      }
+
+      input[type="range"]::-moz-range-thumb {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: var(--accent);
+        cursor: pointer;
+        border: none;
+        box-shadow: 0 0 6px rgba(79, 140, 255, 0.4);
+      }
+
+      .physics-group {
+        background: rgba(255, 255, 255, 0.05);
+        padding: 10px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      .readout-panel {
+        background: rgba(255, 255, 255, 0.05);
+        padding: 10px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        font-size: 0.75rem;
+      }
+
+      .readout-panel h3 {
+        margin: 0 0 6px 0;
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: var(--accent);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+
+      .readout-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+      }
+
+      .readout-section {
+        border-right: 1px solid rgba(255, 255, 255, 0.08);
+        padding-right: 6px;
+      }
+
+      .readout-section:nth-child(2) {
+        border-right: none;
+      }
+
+      .readout-row {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 3px;
+        color: var(--muted);
+        font-size: 0.7rem;
+      }
+
+      .readout-row:last-child {
+        margin-bottom: 0;
+      }
+
+      .readout-label {
+        color: var(--muted);
+      }
+
+      .readout-value {
+        color: var(--text);
+        font-weight: 600;
+        font-family: monospace;
+      }
+
+      .readout-totals {
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        padding-top: 5px;
+        margin-top: 5px;
+        grid-column: 1 / -1;
+      }
+
+      .button-group {
+        display: flex;
+        gap: 6px;
+      }
+
+      .sim-btn {
+        flex: 1;
+        padding: 8px 10px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: rgba(79, 140, 255, 0.1);
+        color: var(--text);
+        font-weight: 600;
+        font-size: 0.8rem;
+        cursor: pointer;
+        transition: all 180ms ease;
+      }
+
+      .sim-btn:hover {
+        background: rgba(79, 140, 255, 0.18);
+        border-color: var(--accent);
+      }
+
+      @media (max-width: 1000px) {
+        .sim-container {
+          flex-direction: column;
+        }
+
+        .control-panel {
+          width: 100%;
+        }
+      }
+
+      /* Responsive layout */
+      @media (max-width: 800px) {
+        .sim-grid {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+
+      @media (max-width: 560px) {
+        .site-shell {
+          padding: 24px 14px 36px;
+        }
+
+        .sim-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .page-header {
+          align-items: flex-start;
+          gap: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="lab-background" aria-hidden="true">
+      <div class="lab-sprite sprite-1">
+        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M18 16H46" stroke="#8cc4ff" stroke-width="3" stroke-linecap="round" />
+          <path d="M22 16V38C22 41.3137 24.6863 44 28 44H36C39.3137 44 42 41.3137 42 38V16" stroke="#8cc4ff" stroke-width="3" stroke-linecap="round" />
+          <path d="M24 44V52H40V44" stroke="#8cc4ff" stroke-width="3" stroke-linecap="round" />
+          <path d="M32 20V36" stroke="#8cc4ff" stroke-width="3" stroke-linecap="round" />
+        </svg>
+      </div>
+      <div class="lab-sprite sprite-2">
+        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="16" y="16" width="32" height="32" rx="6" stroke="#8cc4ff" stroke-width="3" />
+          <path d="M24 24H40" stroke="#8cc4ff" stroke-width="3" stroke-linecap="round" />
+          <path d="M24 32H40" stroke="#8cc4ff" stroke-width="3" stroke-linecap="round" />
+          <path d="M24 40H32" stroke="#8cc4ff" stroke-width="3" stroke-linecap="round" />
+        </svg>
+      </div>
+      <div class="lab-sprite sprite-3">
+        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M32 12V20" stroke="#8cc4ff" stroke-width="3" stroke-linecap="round" />
+          <path d="M24 18L28 24" stroke="#8cc4ff" stroke-width="3" stroke-linecap="round" />
+          <path d="M40 18L36 24" stroke="#8cc4ff" stroke-width="3" stroke-linecap="round" />
+          <path d="M20 28C20 28 24 32 32 32C40 32 44 28 44 28" stroke="#8cc4ff" stroke-width="3" stroke-linecap="round" />
+          <circle cx="32" cy="36" r="6" stroke="#8cc4ff" stroke-width="3" />
+        </svg>
+      </div>
+      <div class="lab-sprite sprite-4">
+        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M16 40L32 16L48 40" stroke="#8cc4ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M22 40H42" stroke="#8cc4ff" stroke-width="3" stroke-linecap="round" />
+          <path d="M28 24V40" stroke="#8cc4ff" stroke-width="3" stroke-linecap="round" />
+          <path d="M36 24V40" stroke="#8cc4ff" stroke-width="3" stroke-linecap="round" />
+        </svg>
+      </div>
+      <div class="lab-sprite sprite-5">
+        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="32" cy="20" r="8" stroke="#8cc4ff" stroke-width="3" />
+          <path d="M32 28V48" stroke="#8cc4ff" stroke-width="3" stroke-linecap="round" />
+          <circle cx="20" cy="48" r="6" stroke="#8cc4ff" stroke-width="3" />
+          <circle cx="44" cy="48" r="6" stroke="#8cc4ff" stroke-width="3" />
+        </svg>
+      </div>
+      <div class="lab-sprite sprite-6">
+        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="18" y="12" width="28" height="40" rx="4" stroke="#8cc4ff" stroke-width="3" />
+          <path d="M26 20H38" stroke="#8cc4ff" stroke-width="2" stroke-linecap="round" />
+          <path d="M26 28H38" stroke="#8cc4ff" stroke-width="2" stroke-linecap="round" />
+          <path d="M26 36H38" stroke="#8cc4ff" stroke-width="2" stroke-linecap="round" />
+          <circle cx="32" cy="50" r="3" fill="#8cc4ff" />
+        </svg>
+      </div>
+      <div class="lab-sprite sprite-7">
+        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M32 12L38 28H26Z" stroke="#8cc4ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M28 28H36" stroke="#8cc4ff" stroke-width="3" stroke-linecap="round" />
+          <path d="M24 40H40" stroke="#8cc4ff" stroke-width="3" stroke-linecap="round" />
+          <circle cx="32" cy="52" r="4" stroke="#8cc4ff" stroke-width="3" />
+        </svg>
+      </div>
+      <div class="lab-sprite sprite-8">
+        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M16 48C16 32 24 20 32 20C40 20 48 32 48 48" stroke="#8cc4ff" stroke-width="3" stroke-linecap="round" />
+          <path d="M20 48H44" stroke="#8cc4ff" stroke-width="3" stroke-linecap="round" />
+          <circle cx="28" cy="36" r="3" fill="#8cc4ff" />
+          <circle cx="36" cy="28" r="3" fill="#8cc4ff" />
+        </svg>
+      </div>
+    </div>
+
+    <div class="site-shell">
+      <main>
+        <section class="home-page" id="homePage">
+          <header class="hero">
+            <h1 class="hero-title">
+              <span class="title-word">Physics</span>
+              <span class="title-word">Engine</span>
+            </h1>
+            <p>Explore a collection of interactive physics simulations in a clean, single-page experience.</p>
+          </header>
+
+          <section class="sim-grid" aria-label="Physics simulation menu">
+            <button class="sim-card" type="button" data-page="ball-collisions">
+              <h2>Two-Body Collision</h2>
+            </button>
+            <button class="sim-card" type="button" data-page="pendulum">
+              <h2>Single Pendulum</h2>
+            </button>
+            <button class="sim-card" type="button" data-page="double-pendulum">
+              <h2>Double Pendulum</h2>
+            </button>
+            <button class="sim-card" type="button" data-page="wave-simulator">
+              <h2>Wave Simulator (Under Construction)</h2>
+            </button>
+          </section>
+        </section>
+
+        <section class="sim-page" id="ball-collisions" aria-labelledby="ball-collisions-title">
+          <header class="page-header">
+            <h2 id="ball-collisions-title">Two-Body Collision</h2>
+            <button class="back-btn" type="button" aria-label="Back to home menu" data-action="back">←</button>
+          </header>
+          <div class="sim-container">
+            <div class="canvas-wrapper">
+              <canvas id="collisionCanvas" width="800" height="500"></canvas>
+            </div>
+            <div class="control-panel">
+              <div class="ball-controls-row">
+                <div class="control-group">
+                  <h3>Ball A</h3>
+                  <div class="control-item">
+                    <div class="control-label"><span>Mass</span><span class="control-value" id="label-massA">5</span></div>
+                    <input type="range" id="massA" min="1" max="20" value="5">
+                  </div>
+                  <div class="control-item">
+                    <div class="control-label"><span>Radius</span><span class="control-value" id="label-radiusA">20</span></div>
+                    <input type="range" id="radiusA" min="10" max="40" value="20">
+                  </div>
+                  <div class="control-item">
+                    <div class="control-label"><span>Speed</span><span class="control-value" id="label-speedA">3</span></div>
+                    <input type="range" id="speedA" min="0" max="10" step="0.1" value="3">
+                  </div>
+                  <div class="control-item">
+                    <div class="control-label"><span>Angle (θ)</span><span class="control-value" id="label-angleA">0</span></div>
+                    <input type="range" id="angleA" min="0" max="360" value="0">
+                  </div>
+                </div>
+
+                <div class="control-group">
+                  <h3>Ball B</h3>
+                  <div class="control-item">
+                    <div class="control-label"><span>Mass</span><span class="control-value" id="label-massB">8</span></div>
+                    <input type="range" id="massB" min="1" max="20" value="8">
+                  </div>
+                  <div class="control-item">
+                    <div class="control-label"><span>Radius</span><span class="control-value" id="label-radiusB">18</span></div>
+                    <input type="range" id="radiusB" min="10" max="40" value="18">
+                  </div>
+                  <div class="control-item">
+                    <div class="control-label"><span>Speed</span><span class="control-value" id="label-speedB">2.5</span></div>
+                    <input type="range" id="speedB" min="0" max="10" step="0.1" value="2.5">
+                  </div>
+                  <div class="control-item">
+                    <div class="control-label"><span>Angle (θ)</span><span class="control-value" id="label-angleB">180</span></div>
+                    <input type="range" id="angleB" min="0" max="360" value="180">
+                  </div>
+                </div>
+              </div>
+
+              <div class="physics-group">
+                <h3>Physics</h3>
+                <div class="control-item">
+                  <div class="control-label"><span>Restitution</span><span class="control-value" id="label-restitution">1.0</span></div>
+                  <input type="range" id="restitution" min="0" max="1" step="0.05" value="1.0">
+                </div>
+              </div>
+
+              <div class="readout-panel">
+                <h3>Readout</h3>
+                <div class="readout-grid">
+                  <div class="readout-section">
+                    <div style="font-weight: 700; color: var(--accent); font-size: 0.7rem; margin-bottom: 3px;">Ball A</div>
+                    <div class="readout-row"><span class="readout-label">Spd</span><span class="readout-value" id="readout-speedA">0.00</span></div>
+                    <div class="readout-row"><span class="readout-label">θ</span><span class="readout-value" id="readout-angleA">0°</span></div>
+                    <div class="readout-row"><span class="readout-label">p</span><span class="readout-value" id="readout-momentumA">0.00</span></div>
+                    <div class="readout-row"><span class="readout-label">KE</span><span class="readout-value" id="readout-keA">0.00</span></div>
+                  </div>
+                  <div class="readout-section">
+                    <div style="font-weight: 700; color: var(--accent); font-size: 0.7rem; margin-bottom: 3px;">Ball B</div>
+                    <div class="readout-row"><span class="readout-label">Spd</span><span class="readout-value" id="readout-speedB">0.00</span></div>
+                    <div class="readout-row"><span class="readout-label">θ</span><span class="readout-value" id="readout-angleB">0°</span></div>
+                    <div class="readout-row"><span class="readout-label">p</span><span class="readout-value" id="readout-momentumB">0.00</span></div>
+                    <div class="readout-row"><span class="readout-label">KE</span><span class="readout-value" id="readout-keB">0.00</span></div>
+                  </div>
+                  <div class="readout-totals">
+                    <div class="readout-row"><span class="readout-label">p_tot</span><span class="readout-value" id="readout-totalMomentum">0.00</span></div>
+                    <div class="readout-row"><span class="readout-label">KE_tot</span><span class="readout-value" id="readout-totalKE">0.00</span></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="button-group">
+                <button class="sim-btn" id="playBtn">Play</button>
+                <button class="sim-btn" id="pauseBtn">Pause</button>
+                <button class="sim-btn" id="resetBtn">Reset</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="sim-page" id="pendulum" aria-labelledby="pendulum-title">
+          <header class="page-header">
+            <h2 id="pendulum-title">Single Pendulum</h2>
+            <button class="back-btn" type="button" aria-label="Back to home menu" data-action="back">←</button>
+          </header>
+          <div class="sim-container">
+            <div class="canvas-container">
+              <canvas id="pendulumCanvas" width="800" height="500"></canvas>
+            </div>
+            <div class="control-panel">
+              <div class="speed-display" id="speedDisplay">
+                <div style="font-size: 0.7rem; color: var(--muted); margin-bottom: 4px;">SPEED</div>
+                <div style="font-size: 1.8rem; font-weight: 700; color: var(--accent);" id="speedValue">0.00 m/s</div>
+              </div>
+
+              <div style="margin-bottom: 10px;">
+                <div class="control-item">
+                  <div class="control-label"><span>Length</span><span class="control-value" id="label-length">2</span></div>
+                  <input type="range" id="length" min="0.5" max="3" step="0.1" value="2">
+                </div>
+                <div class="control-item">
+                  <div class="control-label"><span>Mass</span><span class="control-value" id="label-mass">1</span></div>
+                  <input type="range" id="mass" min="0.5" max="10" step="0.5" value="1">
+                </div>
+                <div class="control-item">
+                  <div class="control-label"><span>Drop Height</span><span class="control-value" id="label-dropHeight">1</span></div>
+                  <input type="range" id="dropHeight" min="0" max="4" step="0.1" value="1">
+                </div>
+                <div class="control-item">
+                  <div class="control-label"><span>Damping</span><span class="control-value" id="label-damping">0</span></div>
+                  <input type="range" id="damping" min="0" max="1" step="0.05" value="0">
+                </div>
+                <div class="control-item">
+                  <div class="control-label"><span>Gravity</span><span class="control-value" id="label-gravity">9.8</span></div>
+                  <input type="range" id="gravity" min="1" max="20" step="0.1" value="9.8">
+                </div>
+              </div>
+
+              <div class="readout-panel">
+                <h3>Readout</h3>
+                <div class="readout-grid" style="grid-template-columns: 1fr;">
+                  <div class="readout-section">
+                    <div class="readout-row"><span class="readout-label">θ</span><span class="readout-value" id="readout-angle">0°</span></div>
+                    <div class="readout-row"><span class="readout-label">ω</span><span class="readout-value" id="readout-angularVel">0.00</span></div>
+                    <div class="readout-row"><span class="readout-label">Tension</span><span class="readout-value" id="readout-tension">0.00</span></div>
+                    <div class="readout-row"><span class="readout-label">KE</span><span class="readout-value" id="readout-ke">0.00</span></div>
+                    <div class="readout-row"><span class="readout-label">PE</span><span class="readout-value" id="readout-pe">0.00</span></div>
+                    <div class="readout-row"><span class="readout-label">E_total</span><span class="readout-value" id="readout-energy">0.00</span></div>
+                    <div class="readout-row"><span class="readout-label">Period</span><span class="readout-value" id="readout-period">—</span></div>
+                    <div class="readout-row"><span class="readout-label">v_max</span><span class="readout-value" id="readout-maxSpeed">0.00</span></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="button-group">
+                <button class="sim-btn" id="pendulumPlayBtn">Play</button>
+                <button class="sim-btn" id="pendulumPauseBtn">Pause</button>
+                <button class="sim-btn" id="pendulumResetBtn">Reset</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="sim-page" id="double-pendulum" aria-labelledby="double-pendulum-title">
+          <header class="page-header">
+            <h2 id="double-pendulum-title">Double Pendulum</h2>
+            <button class="back-btn" type="button" aria-label="Back to home menu" data-action="back">←</button>
+          </header>
+          <div class="sim-container">
+            <div class="canvas-container">
+              <canvas id="doublePendulumCanvas" width="800" height="500"></canvas>
+            </div>
+            <div class="control-panel">
+              <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+                <div class="speed-display" id="speedDisplay1" style="flex: 1;">
+                  <div style="font-size: 0.65rem; color: var(--muted); margin-bottom: 2px;">BOB 1 SPEED</div>
+                  <div style="font-size: 1.3rem; font-weight: 700; color: #ff6b6b;" id="speedValue1">0.00 m/s</div>
+                </div>
+                <div class="speed-display" id="speedDisplay2" style="flex: 1;">
+                  <div style="font-size: 0.65rem; color: var(--muted); margin-bottom: 2px;">BOB 2 SPEED</div>
+                  <div style="font-size: 1.3rem; font-weight: 700; color: #4f8cff;" id="speedValue2">0.00 m/s</div>
+                </div>
+              </div>
+
+              <div style="margin-bottom: 10px;">
+                <div class="control-item">
+                  <div class="control-label"><span>Length 1</span><span class="control-value" id="label-length1">1</span></div>
+                  <input type="range" id="length1" min="0.5" max="2" step="0.1" value="1">
+                </div>
+                <div class="control-item">
+                  <div class="control-label"><span>Mass 1</span><span class="control-value" id="label-mass1">1</span></div>
+                  <input type="range" id="mass1" min="0.5" max="10" step="0.5" value="1">
+                </div>
+                <div class="control-item">
+                  <div class="control-label"><span>Angle 1</span><span class="control-value" id="label-angle1">0</span></div>
+                  <input type="range" id="angle1" min="0" max="180" step="1" value="0">
+                </div>
+                <div class="control-item">
+                  <div class="control-label"><span>Length 2</span><span class="control-value" id="label-length2">1</span></div>
+                  <input type="range" id="length2" min="0.5" max="2" step="0.1" value="1">
+                </div>
+                <div class="control-item">
+                  <div class="control-label"><span>Mass 2</span><span class="control-value" id="label-mass2">1</span></div>
+                  <input type="range" id="mass2" min="0.5" max="10" step="0.5" value="1">
+                </div>
+                <div class="control-item">
+                  <div class="control-label"><span>Angle 2</span><span class="control-value" id="label-angle2">0</span></div>
+                  <input type="range" id="angle2" min="0" max="180" step="1" value="0">
+                </div>
+                <div class="control-item">
+                  <div class="control-label"><span>Gravity</span><span class="control-value" id="label-gravity-dp">9.8</span></div>
+                  <input type="range" id="gravity-dp" min="1" max="20" step="0.1" value="9.8">
+                </div>
+              </div>
+
+              <div class="readout-panel">
+                <h3>Readout</h3>
+                <div class="readout-grid" style="grid-template-columns: 1fr;">
+                  <div class="readout-section">
+                    <div class="readout-row"><span class="readout-label">θ1</span><span class="readout-value" id="readout-angle1">0°</span></div>
+                    <div class="readout-row"><span class="readout-label">θ2</span><span class="readout-value" id="readout-angle2">0°</span></div>
+                    <div class="readout-row"><span class="readout-label">E_total</span><span class="readout-value" id="readout-energy-dp">0.00</span></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="button-group">
+                <button class="sim-btn" id="doublePendulumPlayBtn">Play</button>
+                <button class="sim-btn" id="doublePendulumPauseBtn">Pause</button>
+                <button class="sim-btn" id="doublePendulumResetBtn">Reset</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="sim-page" id="wave-simulator" aria-labelledby="wave-simulator-title">
+          <header class="page-header">
+            <h2 id="wave-simulator-title">Wave Simulator</h2>
+            <button class="back-btn" type="button" aria-label="Back to home menu" data-action="back">←</button>
+          </header>
+          <div class="placeholder">
+            <p><!-- simulation canvas and controls go here --></p>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      const homePage = document.getElementById('homePage');
+      const simPages = Array.from(document.querySelectorAll('.sim-page'));
+      const cards = Array.from(document.querySelectorAll('.sim-card'));
+      const labBackground = document.querySelector('.lab-background');
+
+      function showPage(pageId) {
+        homePage.style.display = 'none';
+        labBackground.classList.add('hidden');
+        simPages.forEach((page) => {
+          page.classList.toggle('active', page.id === pageId);
+        });
+      }
+
+      function showHome() {
+        homePage.style.display = 'block';
+        labBackground.classList.remove('hidden');
+        simPages.forEach((page) => page.classList.remove('active'));
+      }
+
+
+
+
+      cards.forEach((card) => {
+        card.addEventListener('click', () => {
+          showPage(card.dataset.page);
+        });
+
+        card.addEventListener('pointermove', () => {
+          card.classList.add('drag-active');
+        });
+
+        card.addEventListener('pointerleave', () => {
+          card.classList.remove('drag-active');
+        });
+      });
+
+      document.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-action="back"]');
+        if (button) {
+          showHome();
+        }
+      });
+
+      /* ========== TWO-BODY COLLISION SIMULATOR ========== */
+      (function initBallCollisionsSim() {
+        const canvas = document.getElementById('collisionCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Simulator state
+        const sim = {
+          isRunning: false,
+          isPaused: false,
+          animationId: null,
+          balls: [],
+          initialBalls: []
+        };
+
+
+
+        // Ball class
+        class Ball {
+          constructor(x, y, vx, vy, mass, radius) {
+            this.x = x;
+            this.y = y;
+            this.vx = vx;
+            this.vy = vy;
+            this.mass = mass;
+            this.radius = radius;
+          }
+
+          speed() {
+            return Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+          }
+
+          angle() {
+            return Math.atan2(this.vy, this.vx) * 180 / Math.PI;
+          }
+
+          momentum() {
+            return this.mass * this.speed();
+          }
+
+          kineticEnergy() {
+            const speed = this.speed();
+            return 0.5 * this.mass * speed * speed;
+          }
+        }
+
+
+
+        // Physics update loop
+        function update(restitution) {
+          const dt = 1 / 60; // Assuming 60 FPS
+
+          // Update positions (Euler integration)
+          sim.balls.forEach(ball => {
+            ball.x += ball.vx * dt * 50; // Scale by 50 for visual units
+            ball.y += ball.vy * dt * 50;
+
+            // Wall bouncing
+            if (ball.x - ball.radius < 0) {
+              ball.x = ball.radius;
+              ball.vx *= -1;
+            }
+            if (ball.x + ball.radius > canvas.width) {
+              ball.x = canvas.width - ball.radius;
+              ball.vx *= -1;
+            }
+            if (ball.y - ball.radius < 0) {
+              ball.y = ball.radius;
+              ball.vy *= -1;
+            }
+            if (ball.y + ball.radius > canvas.height) {
+              ball.y = canvas.height - ball.radius;
+              ball.vy *= -1;
+            }
+          });
+
+          // Collision detection and response
+          if (sim.balls.length >= 2) {
+            const ballA = sim.balls[0];
+            const ballB = sim.balls[1];
+
+            // Distance between centers
+            const dx = ballB.x - ballA.x;
+            const dy = ballB.y - ballA.y;
+            const distSq = dx * dx + dy * dy;
+            const minDist = ballA.radius + ballB.radius;
+            const minDistSq = minDist * minDist;
+
+            if (distSq <= minDistSq) {
+              // Collision detected
+              const dist = Math.sqrt(distSq);
+
+              // Avoid division by zero
+              if (dist === 0) return;
+
+              // Normal vector (from A to B)
+              const nx = dx / dist;
+              const ny = dy / dist;
+
+              // Tangential vector (perpendicular to normal)
+              const tx = -ny;
+              const ty = nx;
+
+              // Project velocities onto normal and tangential
+              const vAn = ballA.vx * nx + ballA.vy * ny;
+              const vAt = ballA.vx * tx + ballA.vy * ty;
+              const vBn = ballB.vx * nx + ballB.vy * ny;
+              const vBt = ballB.vx * tx + ballB.vy * ty;
+
+              // 1D collision response (only normal components affected)
+              const vRelN = vAn - vBn;
+
+              // Only collide if balls are moving toward each other
+              if (vRelN > 0) {
+                const mA = ballA.mass;
+                const mB = ballB.mass;
+
+                // Impulse scalar
+                const j = -(1 + restitution) * vRelN / (1 / mA + 1 / mB);
+
+                // New normal velocities
+                const vAnNew = vAn + j / mA;
+                const vBnNew = vBn - j / mB;
+
+                // Recombine normal and tangential
+                ballA.vx = vAnNew * nx + vAt * tx;
+                ballA.vy = vAnNew * ny + vAt * ty;
+                ballB.vx = vBnNew * nx + vBt * tx;
+                ballB.vy = vBnNew * ny + vBt * ty;
+
+                // Positional correction (push balls apart)
+                const overlap = minDist - dist;
+                const correction = overlap / 2 + 0.01;
+                ballA.x -= correction * nx;
+                ballA.y -= correction * ny;
+                ballB.x += correction * nx;
+                ballB.y += correction * ny;
+              }
+            }
+          }
+        }
+
+        // Render function
+        function render() {
+          // Clear canvas completely
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+          // Draw grid (subtle)
+          ctx.strokeStyle = 'rgba(79, 140, 255, 0.03)';
+          ctx.lineWidth = 1;
+          for (let i = 0; i < canvas.width; i += 50) {
+            ctx.beginPath();
+            ctx.moveTo(i, 0);
+            ctx.lineTo(i, canvas.height);
+            ctx.stroke();
+          }
+          for (let i = 0; i < canvas.height; i += 50) {
+            ctx.beginPath();
+            ctx.moveTo(0, i);
+            ctx.lineTo(canvas.width, i);
+            ctx.stroke();
+          }
+
+          // Draw balls
+          sim.balls.forEach((ball, idx) => {
+            // Ball circle
+            ctx.beginPath();
+            ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+            ctx.fillStyle = idx === 0 ? 'rgba(79, 140, 255, 0.8)' : 'rgba(150, 200, 255, 0.8)';
+            ctx.fill();
+            ctx.strokeStyle = idx === 0 ? '#4f8cff' : '#96c8ff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Velocity arrow
+            const speed = ball.speed();
+            if (speed > 0.1) {
+              const arrowLen = Math.min(speed * 15, ball.radius * 1.5);
+              const arrowX = ball.x + (ball.vx / speed) * arrowLen;
+              const arrowY = ball.y + (ball.vy / speed) * arrowLen;
+
+              // Arrow line
+              ctx.strokeStyle = idx === 0 ? '#4f8cff' : '#96c8ff';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.moveTo(ball.x, ball.y);
+              ctx.lineTo(arrowX, arrowY);
+              ctx.stroke();
+
+              // Arrow head
+              const angle = Math.atan2(ball.vy, ball.vx);
+              const arrowHeadLen = 8;
+              ctx.fillStyle = idx === 0 ? '#4f8cff' : '#96c8ff';
+              ctx.beginPath();
+              ctx.moveTo(arrowX, arrowY);
+              ctx.lineTo(arrowX - arrowHeadLen * Math.cos(angle - Math.PI / 6), arrowY - arrowHeadLen * Math.sin(angle - Math.PI / 6));
+              ctx.lineTo(arrowX - arrowHeadLen * Math.cos(angle + Math.PI / 6), arrowY - arrowHeadLen * Math.sin(angle + Math.PI / 6));
+              ctx.closePath();
+              ctx.fill();
+            }
+          });
+        }
+
+        // Update readout panel
+        function updateReadout() {
+          if (sim.balls.length >= 2) {
+            const ballA = sim.balls[0];
+            const ballB = sim.balls[1];
+
+            // Ball A
+            document.getElementById('readout-speedA').textContent = ballA.speed().toFixed(2);
+            document.getElementById('readout-angleA').textContent = ballA.angle().toFixed(0) + '°';
+            document.getElementById('readout-momentumA').textContent = ballA.momentum().toFixed(2);
+            document.getElementById('readout-keA').textContent = ballA.kineticEnergy().toFixed(2);
+
+            // Ball B
+            document.getElementById('readout-speedB').textContent = ballB.speed().toFixed(2);
+            document.getElementById('readout-angleB').textContent = ballB.angle().toFixed(0) + '°';
+            document.getElementById('readout-momentumB').textContent = ballB.momentum().toFixed(2);
+            document.getElementById('readout-keB').textContent = ballB.kineticEnergy().toFixed(2);
+
+            // Total momentum (vector sum magnitude)
+            const totalMomX = ballA.mass * ballA.vx + ballB.mass * ballB.vx;
+            const totalMomY = ballA.mass * ballA.vy + ballB.mass * ballB.vy;
+            const totalMomentum = Math.sqrt(totalMomX * totalMomX + totalMomY * totalMomY);
+            document.getElementById('readout-totalMomentum').textContent = totalMomentum.toFixed(2);
+
+            // Total KE
+            const totalKE = ballA.kineticEnergy() + ballB.kineticEnergy();
+            document.getElementById('readout-totalKE').textContent = totalKE.toFixed(2);
+          }
+        }
+
+        // Animation loop
+        function animate() {
+          if (!sim.isRunning) return;
+
+          if (!sim.isPaused) {
+            const restitution = parseFloat(document.getElementById('restitution').value);
+            update(restitution);
+          }
+
+          render();
+          updateReadout();
+
+          sim.animationId = requestAnimationFrame(animate);
+        }
+
+        // Initialize balls
+        function createBalls() {
+          const massA = parseFloat(document.getElementById('massA').value);
+          const radiusA = parseFloat(document.getElementById('radiusA').value);
+          const speedA = parseFloat(document.getElementById('speedA').value);
+          const angleA = parseFloat(document.getElementById('angleA').value) * Math.PI / 180;
+
+          const massB = parseFloat(document.getElementById('massB').value);
+          const radiusB = parseFloat(document.getElementById('radiusB').value);
+          const speedB = parseFloat(document.getElementById('speedB').value);
+          const angleB = parseFloat(document.getElementById('angleB').value) * Math.PI / 180;
+
+          // Better starting positions: centered vertically, positioned on sides
+          const ballA = new Ball(
+            80,
+            canvas.height / 2,
+            speedA * Math.cos(angleA),
+            speedA * Math.sin(angleA),
+            massA,
+            radiusA
+          );
+
+          const ballB = new Ball(
+            canvas.width - 80,
+            canvas.height / 2,
+            speedB * Math.cos(angleB),
+            speedB * Math.sin(angleB),
+            massB,
+            radiusB
+          );
+
+          sim.balls = [ballA, ballB];
+          sim.trails = [[], []];
+          sim.initialBalls = [
+            { x: ballA.x, y: ballA.y, vx: ballA.vx, vy: ballA.vy },
+            { x: ballB.x, y: ballB.y, vx: ballB.vx, vy: ballB.vy }
+          ];
+        }
+
+        // Update display when idle (for live preview)
+        function updatePreview() {
+          if (sim.isRunning || sim.isPaused) return;
+          createBalls();
+          render();
+          updateReadout();
+        }
+
+        // Event listeners
+        document.getElementById('playBtn').addEventListener('click', () => {
+          if (sim.isRunning && !sim.isPaused) return;
+          if (!sim.isRunning) {
+            createBalls();
+            sim.isRunning = true;
+          }
+          sim.isPaused = false;
+          document.getElementById('pauseBtn').textContent = 'Pause';
+          animate();
+        });
+
+        document.getElementById('pauseBtn').addEventListener('click', () => {
+          if (!sim.isRunning) return;
+          sim.isPaused = !sim.isPaused;
+          document.getElementById('pauseBtn').textContent = sim.isPaused ? 'Resume' : 'Pause';
+        });
+
+        document.getElementById('resetBtn').addEventListener('click', () => {
+          if (sim.animationId) {
+            cancelAnimationFrame(sim.animationId);
+            sim.animationId = null;
+          }
+          sim.isRunning = false;
+          sim.isPaused = false;
+          document.getElementById('pauseBtn').textContent = 'Pause';
+          createBalls();
+          render(); // Render immediately
+          updateReadout();
+        });
+
+        // Update slider labels and live preview
+        const sliderMap = {
+          massA: 'label-massA',
+          radiusA: 'label-radiusA',
+          speedA: 'label-speedA',
+          angleA: 'label-angleA',
+          massB: 'label-massB',
+          radiusB: 'label-radiusB',
+          speedB: 'label-speedB',
+          angleB: 'label-angleB',
+          restitution: 'label-restitution'
+        };
+
+        Object.entries(sliderMap).forEach(([sliderId, labelId]) => {
+          const slider = document.getElementById(sliderId);
+          const label = document.getElementById(labelId);
+
+          slider.addEventListener('input', () => {
+            if (sliderId === 'restitution') {
+              label.textContent = slider.value;
+            } else {
+              label.textContent = slider.value;
+            }
+            // Live preview when not running
+            updatePreview();
+          });
+        });
+
+        // Initial render
+        createBalls();
+        render();
+        updateReadout();
+      })();
+
+      /* ========== SINGLE PENDULUM SIMULATOR ========== */
+      (function initSinglePendulumSim() {
+        const canvas = document.getElementById('pendulumCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Simulator state
+        const sim = {
+          isRunning: false,
+          isPaused: false,
+          animationId: null,
+          angle: 0,
+          angularVelocity: 0,
+          startTime: null,
+          lastBottomPassTime: null,
+          lastBottomPassDirection: null, // 'left' or 'right'
+          measuredPeriod: null,
+          maxSpeedThisSwing: 0,
+          lastWasAtBottom: false
+        };
+
+        const PIVOT_X = 400; // Center of canvas
+        const PIVOT_Y = 80;  // Near top
+
+        // Physics parameters (will be updated from sliders)
+        let length = 2;
+        let mass = 1;
+        let damping = 0;
+        let gravity = 9.8;
+
+        // Helper: convert height to angle
+        function heightToAngle(height, len) {
+          const h = Math.max(0, Math.min(height, 2 * len));
+          return Math.acos(1 - h / len);
+        }
+
+        // Get current linear speed
+        function getSpeed() {
+          return length * Math.abs(sim.angularVelocity);
+        }
+
+        // Get tension in string
+        function getTension() {
+          const speed = getSpeed();
+          const cosAngle = Math.cos(sim.angle);
+          return mass * gravity * cosAngle + mass * (speed * speed) / length;
+        }
+
+        // Get kinetic energy
+        function getKE() {
+          const speed = getSpeed();
+          return 0.5 * mass * speed * speed;
+        }
+
+        // Get potential energy (relative to lowest point)
+        function getPE() {
+          const cosAngle = Math.cos(sim.angle);
+          return mass * gravity * length * (1 - cosAngle);
+        }
+
+        // Physics update loop (semi-implicit Euler)
+        function update(dt) {
+          dt = 1 / 60; // Fixed timestep
+
+          const sinAngle = Math.sin(sim.angle);
+
+          // Angular acceleration: α = -(g/L)*sin(θ) - damping*ω
+          const angularAccel = -(gravity / length) * sinAngle - damping * sim.angularVelocity;
+
+          // Semi-implicit Euler
+          sim.angularVelocity += angularAccel * dt;
+          sim.angle += sim.angularVelocity * dt;
+
+          // Track max speed this swing
+          const currentSpeed = getSpeed();
+          if (currentSpeed > sim.maxSpeedThisSwing) {
+            sim.maxSpeedThisSwing = currentSpeed;
+          }
+
+          // Detect bottom pass for period measurement
+          const isAtBottom = Math.abs(sim.angle) < 0.15; // Near vertical (θ ≈ 0)
+          const isMovingRight = sim.angularVelocity > 0;
+
+          if (isAtBottom && !sim.lastWasAtBottom) {
+            // Just reached bottom
+            const direction = isMovingRight ? 'right' : 'left';
+
+            if (sim.lastBottomPassTime !== null && sim.lastBottomPassDirection === direction) {
+              // Completed one full swing cycle
+              const now = Date.now();
+              const period = (now - sim.lastBottomPassTime) / 1000; // Convert to seconds
+              sim.measuredPeriod = period;
+              sim.maxSpeedThisSwing = 0; // Reset for next swing
+            }
+
+            sim.lastBottomPassTime = Date.now();
+            sim.lastBottomPassDirection = direction;
+            sim.lastWasAtBottom = true;
+          } else if (!isAtBottom) {
+            sim.lastWasAtBottom = false;
+          }
+        }
+
+        // Render function
+        function render() {
+          // Clear canvas completely
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+          // Draw background grid (subtle)
+          ctx.strokeStyle = 'rgba(79, 140, 255, 0.02)';
+          ctx.lineWidth = 1;
+          for (let i = 0; i < canvas.width; i += 50) {
+            ctx.beginPath();
+            ctx.moveTo(i, 0);
+            ctx.lineTo(i, canvas.height);
+            ctx.stroke();
+          }
+          for (let i = 0; i < canvas.height; i += 50) {
+            ctx.beginPath();
+            ctx.moveTo(0, i);
+            ctx.lineTo(canvas.width, i);
+            ctx.stroke();
+          }
+
+          // Calculate bob position
+          const bobX = PIVOT_X + length * Math.sin(sim.angle) * 80; // Scale to pixels
+          const bobY = PIVOT_Y + length * Math.cos(sim.angle) * 80;
+
+          // Draw pivot point
+          ctx.fillStyle = 'rgba(79, 140, 255, 0.6)';
+          ctx.beginPath();
+          ctx.arc(PIVOT_X, PIVOT_Y, 4, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Draw rod/string
+          const tension = getTension();
+          const maxTension = mass * gravity * 3; // Reference tension
+          const tensionFactor = Math.min(1, tension / maxTension);
+
+          // Color based on tension: blue at low tension, white/red at high tension
+          const r = Math.round(79 + (255 - 79) * tensionFactor);
+          const g = Math.round(140 + (200 - 140) * tensionFactor);
+          const b = 255;
+          ctx.strokeStyle = `rgb(${r}, ${g}, ${b})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(PIVOT_X, PIVOT_Y);
+          ctx.lineTo(bobX, bobY);
+          ctx.stroke();
+
+          // Draw bob (sized by mass)
+          const bobRadius = 8 + Math.sqrt(mass) * 3;
+          ctx.fillStyle = 'rgba(79, 140, 255, 0.8)';
+          ctx.beginPath();
+          ctx.arc(bobX, bobY, bobRadius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#4f8cff';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          // Draw velocity arrow
+          const speed = getSpeed();
+          if (speed > 0.05) {
+            // Velocity is tangent to the arc
+            const tangentX = Math.cos(sim.angle);
+            const tangentY = -Math.sin(sim.angle);
+
+            const arrowLen = Math.min(speed * 20, 60);
+            const arrowEndX = bobX + tangentX * speed * Math.sign(sim.angularVelocity) * 15;
+            const arrowEndY = bobY + tangentY * speed * Math.sign(sim.angularVelocity) * 15;
+
+            ctx.strokeStyle = '#4f8cff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(bobX, bobY);
+            ctx.lineTo(arrowEndX, arrowEndY);
+            ctx.stroke();
+
+            // Arrow head
+            const angle = Math.atan2(arrowEndY - bobY, arrowEndX - bobX);
+            const arrowHeadLen = 8;
+            ctx.fillStyle = '#4f8cff';
+            ctx.beginPath();
+            ctx.moveTo(arrowEndX, arrowEndY);
+            ctx.lineTo(arrowEndX - arrowHeadLen * Math.cos(angle - Math.PI / 6), arrowEndY - arrowHeadLen * Math.sin(angle - Math.PI / 6));
+            ctx.lineTo(arrowEndX - arrowHeadLen * Math.cos(angle + Math.PI / 6), arrowEndY - arrowHeadLen * Math.sin(angle + Math.PI / 6));
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+
+        // Update readout panel and speed display
+        function updateReadout() {
+          const speed = getSpeed();
+          const ke = getKE();
+          const pe = getPE();
+          const totalEnergy = ke + pe;
+          const tension = getTension();
+
+          document.getElementById('speedValue').textContent = speed.toFixed(2) + ' m/s';
+          document.getElementById('readout-angle').textContent = (sim.angle * 180 / Math.PI).toFixed(1) + '°';
+          document.getElementById('readout-angularVel').textContent = sim.angularVelocity.toFixed(2);
+          document.getElementById('readout-tension').textContent = tension.toFixed(2);
+          document.getElementById('readout-ke').textContent = ke.toFixed(2);
+          document.getElementById('readout-pe').textContent = pe.toFixed(2);
+          document.getElementById('readout-energy').textContent = totalEnergy.toFixed(2);
+          document.getElementById('readout-maxSpeed').textContent = sim.maxSpeedThisSwing.toFixed(2);
+
+          if (sim.measuredPeriod !== null) {
+            document.getElementById('readout-period').textContent = sim.measuredPeriod.toFixed(2) + ' s';
+          }
+        }
+
+        // Animation loop
+        function animate() {
+          if (!sim.isRunning) return;
+
+          if (!sim.isPaused) {
+            update(1 / 60);
+          }
+
+          render();
+          updateReadout();
+
+          sim.animationId = requestAnimationFrame(animate);
+        }
+
+        // Initialize pendulum
+        function createPendulum() {
+          length = parseFloat(document.getElementById('length').value);
+          mass = parseFloat(document.getElementById('mass').value);
+          damping = parseFloat(document.getElementById('damping').value);
+          gravity = parseFloat(document.getElementById('gravity').value);
+
+          const dropHeight = parseFloat(document.getElementById('dropHeight').value);
+          sim.angle = heightToAngle(dropHeight, length);
+          sim.angularVelocity = 0;
+          sim.maxSpeedThisSwing = 0;
+          sim.lastBottomPassTime = null;
+          sim.lastBottomPassDirection = null;
+          sim.measuredPeriod = null;
+          sim.lastWasAtBottom = false;
+        }
+
+        // Update display when idle (live preview)
+        function updatePreview() {
+          if (sim.isRunning || sim.isPaused) return;
+          createPendulum();
+          render();
+          updateReadout();
+        }
+
+        // Event listeners
+        document.getElementById('pendulumPlayBtn').addEventListener('click', () => {
+          if (sim.isRunning && !sim.isPaused) return;
+          if (!sim.isRunning) {
+            createPendulum();
+            sim.isRunning = true;
+          }
+          sim.isPaused = false;
+          document.getElementById('pendulumPauseBtn').textContent = 'Pause';
+          animate();
+        });
+
+        document.getElementById('pendulumPauseBtn').addEventListener('click', () => {
+          if (!sim.isRunning) return;
+          sim.isPaused = !sim.isPaused;
+          document.getElementById('pendulumPauseBtn').textContent = sim.isPaused ? 'Resume' : 'Pause';
+        });
+
+        document.getElementById('pendulumResetBtn').addEventListener('click', () => {
+          if (sim.animationId) {
+            cancelAnimationFrame(sim.animationId);
+            sim.animationId = null;
+          }
+          sim.isRunning = false;
+          sim.isPaused = false;
+          document.getElementById('pendulumPauseBtn').textContent = 'Pause';
+          createPendulum();
+          render();
+          updateReadout();
+        });
+
+        // Update slider labels and live preview
+        const sliderMap = {
+          length: 'label-length',
+          mass: 'label-mass',
+          dropHeight: 'label-dropHeight',
+          damping: 'label-damping',
+          gravity: 'label-gravity'
+        };
+
+        // Handle length slider change to update dropHeight max
+        document.getElementById('length').addEventListener('input', () => {
+          const lenValue = parseFloat(document.getElementById('length').value);
+          document.getElementById('label-length').textContent = lenValue.toFixed(1);
+
+          // Update dropHeight max
+          const dropHeightSlider = document.getElementById('dropHeight');
+          const maxHeight = 2 * lenValue;
+          dropHeightSlider.max = maxHeight;
+
+          // Cap current dropHeight if it exceeds new max
+          const currentHeight = parseFloat(dropHeightSlider.value);
+          if (currentHeight > maxHeight) {
+            dropHeightSlider.value = maxHeight;
+            document.getElementById('label-dropHeight').textContent = maxHeight.toFixed(1);
+          }
+
+          updatePreview();
+        });
+
+        // Handle other sliders
+        Object.entries(sliderMap).forEach(([sliderId, labelId]) => {
+          if (sliderId === 'length') return; // Already handled above
+          const slider = document.getElementById(sliderId);
+          const label = document.getElementById(labelId);
+
+          slider.addEventListener('input', () => {
+            const value = parseFloat(slider.value);
+            if (sliderId === 'damping') {
+              label.textContent = value.toFixed(2);
+            } else if (sliderId === 'gravity') {
+              label.textContent = value.toFixed(1);
+            } else {
+              label.textContent = value.toFixed(1);
+            }
+            updatePreview();
+          });
+        });
+
+        // Initial render
+        createPendulum();
+        render();
+        updateReadout();
+      })();
+
+      /* ========== DOUBLE PENDULUM SIMULATOR ========== */
+      (function initDoublePendulumSim() {
+        const canvas = document.getElementById('doublePendulumCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Simulator state
+        const sim = {
+          isRunning: false,
+          isPaused: false,
+          animationId: null,
+          angle1: 0,
+          angle2: 0,
+          angularVel1: 0,
+          angularVel2: 0,
+          trail2: [] // Array of {x, y} for bob 2
+        };
+
+        const PIVOT_X = 400;
+        const PIVOT_Y = 80;
+
+        // Physics parameters
+        let length1 = 1;
+        let length2 = 1;
+        let mass1 = 1;
+        let mass2 = 1;
+        let gravity = 9.8;
+
+        // RK4 integrator for double pendulum
+        // State: [θ1, ω1, θ2, ω2]
+        function computeAccelerations(theta1, omega1, theta2, omega2, l1, l2, m1, m2, g) {
+          const dtheta1 = omega1;
+          const dtheta2 = omega2;
+
+          const deltaTheta = theta2 - theta1;
+          const sinDelta = Math.sin(deltaTheta);
+          const cosDelta = Math.cos(deltaTheta);
+          const sin1 = Math.sin(theta1);
+          const sin2 = Math.sin(theta2);
+
+          // Double pendulum accelerations (standard Lagrangian-derived formulas)
+          const denom1 = (m1 + m2) * l1 - m2 * l1 * cosDelta * cosDelta;
+          const denom2 = (m1 + m2) * l2 - m2 * l2 * cosDelta * cosDelta;
+
+          const omega1Sq = omega1 * omega1;
+          const omega2Sq = omega2 * omega2;
+
+          const dalpha1 = (
+            -g * (2 * m1 + m2) * sin1 -
+            m2 * g * Math.sin(theta1 - 2 * theta2) -
+            2 * m2 * sinDelta * (omega2Sq * l2 + omega1Sq * l1 * cosDelta)
+          ) / denom1;
+
+          const dalpha2 = (
+            2 * sinDelta * (omega1Sq * l1 * (m1 + m2) + g * (m1 + m2) * Math.cos(theta1) + omega2Sq * l2 * m2 * cosDelta)
+          ) / denom2;
+
+          return [dtheta1, dalpha1, dtheta2, dalpha2];
+        }
+
+        function rk4Step(state, dt) {
+          const [t1, w1, t2, w2] = state;
+
+          // k1
+          const k1 = computeAccelerations(t1, w1, t2, w2, length1, length2, mass1, mass2, gravity);
+
+          // k2
+          const k2 = computeAccelerations(
+            t1 + dt * k1[0] / 2, w1 + dt * k1[1] / 2,
+            t2 + dt * k1[2] / 2, w2 + dt * k1[3] / 2,
+            length1, length2, mass1, mass2, gravity
+          );
+
+          // k3
+          const k3 = computeAccelerations(
+            t1 + dt * k2[0] / 2, w1 + dt * k2[1] / 2,
+            t2 + dt * k2[2] / 2, w2 + dt * k2[3] / 2,
+            length1, length2, mass1, mass2, gravity
+          );
+
+          // k4
+          const k4 = computeAccelerations(
+            t1 + dt * k3[0], w1 + dt * k3[1],
+            t2 + dt * k3[2], w2 + dt * k3[3],
+            length1, length2, mass1, mass2, gravity
+          );
+
+          // Update state
+          const newT1 = t1 + dt * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]) / 6;
+          const newW1 = w1 + dt * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]) / 6;
+          const newT2 = t2 + dt * (k1[2] + 2 * k2[2] + 2 * k3[2] + k4[2]) / 6;
+          const newW2 = w2 + dt * (k1[3] + 2 * k2[3] + 2 * k3[3] + k4[3]) / 6;
+
+          return [newT1, newW1, newT2, newW2];
+        }
+
+        // Physics update loop with substeps and smooth trail recording
+        function update(dt) {
+          const substeps = 4;
+          const substepDt = dt / substeps;
+          const trailPointsPerStep = 3; // Record 3 intermediate points per substep for smooth trails
+
+          for (let i = 0; i < substeps; i++) {
+            for (let j = 0; j < trailPointsPerStep; j++) {
+              // Intermediate fraction within this substep
+              const fraction = (j + 1) / (trailPointsPerStep + 1);
+              
+            // Record intermediate position for Bob 2 trail
+            const bobX = PIVOT_X + length1 * Math.sin(sim.angle1 + sim.angularVel1 * substepDt * fraction) * 80;
+            const bobY = PIVOT_Y + length1 * Math.cos(sim.angle1 + sim.angularVel1 * substepDt * fraction) * 80;
+
+            const bob2Angle = sim.angle2 + sim.angularVel2 * substepDt * fraction;
+            const bob2X = bobX + length2 * Math.sin(bob2Angle) * 80;
+            const bob2Y = bobY + length2 * Math.cos(bob2Angle) * 80;
+            sim.trail2.push({x: bob2X, y: bob2Y});
+            }
+            
+            const state = rk4Step([sim.angle1, sim.angularVel1, sim.angle2, sim.angularVel2], substepDt);
+            sim.angle1 = state[0];
+            sim.angularVel1 = state[1];
+            sim.angle2 = state[2];
+            sim.angularVel2 = state[3];
+            
+            // Record final position of Bob 2 trail
+            const bobX = PIVOT_X + length1 * Math.sin(sim.angle1) * 80;
+            const bobY = PIVOT_Y + length1 * Math.cos(sim.angle1) * 80;
+
+            const bob2X = bobX + length2 * Math.sin(sim.angle2) * 80;
+            const bob2Y = bobY + length2 * Math.cos(sim.angle2) * 80;
+            sim.trail2.push({x: bob2X, y: bob2Y});
+          }
+        }
+
+        // Get speeds
+        function getSpeed1() {
+          return length1 * Math.abs(sim.angularVel1);
+        }
+
+        function getSpeed2() {
+          return length2 * Math.abs(sim.angularVel2);
+        }
+
+        // Get energies
+        function getEnergies() {
+          // Bob 1 position
+          const bob1X = PIVOT_X + length1 * Math.sin(sim.angle1) * 80;
+          const bob1Y = PIVOT_Y + length1 * Math.cos(sim.angle1) * 80;
+
+          // Bob 2 position
+          const bob2X = bob1X + length2 * Math.sin(sim.angle2) * 80;
+          const bob2Y = bob1Y + length2 * Math.cos(sim.angle2) * 80;
+
+          // Heights (relative to pivot)
+          const h1 = bob1Y - PIVOT_Y;
+          const h2 = bob2Y - PIVOT_Y;
+
+          // Speeds
+          const v1 = getSpeed1();
+          const v2 = getSpeed2();
+
+          // Kinetic energies
+          const ke1 = 0.5 * mass1 * v1 * v1;
+          const ke2 = 0.5 * mass2 * v2 * v2;
+
+          // Potential energies (relative to pivot, negative when below)
+          const pe1 = -mass1 * gravity * (h1 / 80); // Normalize pixel coordinates
+          const pe2 = -mass2 * gravity * (h2 / 80);
+
+          const totalEnergy = ke1 + ke2 + pe1 + pe2;
+
+          return {ke1, ke2, pe1, pe2, totalEnergy};
+        }
+
+        // Render function
+        function render() {
+          // Clear canvas completely
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+          // Draw background grid (subtle)
+          ctx.strokeStyle = 'rgba(79, 140, 255, 0.02)';
+          ctx.lineWidth = 1;
+          for (let i = 0; i < canvas.width; i += 50) {
+            ctx.beginPath();
+            ctx.moveTo(i, 0);
+            ctx.lineTo(i, canvas.height);
+            ctx.stroke();
+          }
+          for (let i = 0; i < canvas.height; i += 50) {
+            ctx.beginPath();
+            ctx.moveTo(0, i);
+            ctx.lineTo(canvas.width, i);
+            ctx.stroke();
+          }
+
+          // Draw Bob 2 trail only (plain blue line, no glow, no blending)
+          if (sim.trail2.length > 1) {
+            ctx.strokeStyle = 'rgba(79, 140, 255, 0.8)';
+            ctx.lineWidth = 2;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            for (let i = 0; i < sim.trail2.length - 1; i++) {
+              ctx.beginPath();
+              ctx.moveTo(sim.trail2[i].x, sim.trail2[i].y);
+              ctx.lineTo(sim.trail2[i + 1].x, sim.trail2[i + 1].y);
+              ctx.stroke();
+            }
+          }
+
+          // Calculate bob positions
+          const bob1X = PIVOT_X + length1 * Math.sin(sim.angle1) * 80;
+          const bob1Y = PIVOT_Y + length1 * Math.cos(sim.angle1) * 80;
+          const bob2X = bob1X + length2 * Math.sin(sim.angle2) * 80;
+          const bob2Y = bob1Y + length2 * Math.cos(sim.angle2) * 80;
+
+          // Draw pivot
+          ctx.fillStyle = 'rgba(79, 140, 255, 0.6)';
+          ctx.beginPath();
+          ctx.arc(PIVOT_X, PIVOT_Y, 4, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Draw arm 1
+          ctx.strokeStyle = 'rgba(255, 107, 107, 0.7)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(PIVOT_X, PIVOT_Y);
+          ctx.lineTo(bob1X, bob1Y);
+          ctx.stroke();
+
+          // Draw bob 1
+          const bob1Radius = 6 + Math.sqrt(mass1) * 2;
+          ctx.fillStyle = 'rgba(255, 107, 107, 0.8)';
+          ctx.beginPath();
+          ctx.arc(bob1X, bob1Y, bob1Radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ff6b6b';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          // Draw arm 2
+          ctx.strokeStyle = 'rgba(79, 140, 255, 0.7)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(bob1X, bob1Y);
+          ctx.lineTo(bob2X, bob2Y);
+          ctx.stroke();
+
+          // Draw bob 2
+          const bob2Radius = 6 + Math.sqrt(mass2) * 2;
+          ctx.fillStyle = 'rgba(79, 140, 255, 0.8)';
+          ctx.beginPath();
+          ctx.arc(bob2X, bob2Y, bob2Radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#4f8cff';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        // Update readout panel
+        function updateReadout() {
+          const speed1 = getSpeed1();
+          const speed2 = getSpeed2();
+          const energies = getEnergies();
+
+          document.getElementById('speedValue1').textContent = speed1.toFixed(2) + ' m/s';
+          document.getElementById('speedValue2').textContent = speed2.toFixed(2) + ' m/s';
+          document.getElementById('readout-angle1').textContent = (sim.angle1 * 180 / Math.PI).toFixed(1) + '°';
+          document.getElementById('readout-angle2').textContent = (sim.angle2 * 180 / Math.PI).toFixed(1) + '°';
+          document.getElementById('readout-energy-dp').textContent = energies.totalEnergy.toFixed(2);
+        }
+
+        // Animation loop
+        function animate() {
+          if (!sim.isRunning) return;
+
+          if (!sim.isPaused) {
+            update(1 / 60);
+          }
+
+          render();
+          updateReadout();
+
+          sim.animationId = requestAnimationFrame(animate);
+        }
+
+        // Initialize pendulum with default values for debugging
+        function createDoublePendulum() {
+          length1 = parseFloat(document.getElementById('length1').value);
+          mass1 = parseFloat(document.getElementById('mass1').value);
+          const initAngle1 = parseFloat(document.getElementById('angle1').value);
+          sim.angle1 = initAngle1 * Math.PI / 180;
+
+          length2 = parseFloat(document.getElementById('length2').value);
+          mass2 = parseFloat(document.getElementById('mass2').value);
+          const initAngle2 = parseFloat(document.getElementById('angle2').value);
+          sim.angle2 = initAngle2 * Math.PI / 180;
+
+          gravity = parseFloat(document.getElementById('gravity-dp').value);
+
+          sim.angularVel1 = 0;
+          sim.angularVel2 = 0;
+          sim.trail2 = [];
+        }
+
+        // Update display when idle (live preview)
+        function updatePreview() {
+          if (sim.isRunning || sim.isPaused) return;
+          createDoublePendulum();
+          render();
+          updateReadout();
+        }
+
+        // Event listeners
+        document.getElementById('doublePendulumPlayBtn').addEventListener('click', () => {
+          if (sim.isRunning && !sim.isPaused) return;
+          if (!sim.isRunning) {
+            createDoublePendulum();
+            sim.isRunning = true;
+          }
+          sim.isPaused = false;
+          document.getElementById('doublePendulumPauseBtn').textContent = 'Pause';
+          animate();
+        });
+
+        document.getElementById('doublePendulumPauseBtn').addEventListener('click', () => {
+          if (!sim.isRunning) return;
+          sim.isPaused = !sim.isPaused;
+          document.getElementById('doublePendulumPauseBtn').textContent = sim.isPaused ? 'Resume' : 'Pause';
+        });
+
+        document.getElementById('doublePendulumResetBtn').addEventListener('click', () => {
+          if (sim.animationId) {
+            cancelAnimationFrame(sim.animationId);
+            sim.animationId = null;
+          }
+          sim.isRunning = false;
+          sim.isPaused = false;
+          document.getElementById('doublePendulumPauseBtn').textContent = 'Pause';
+          createDoublePendulum();
+          render();
+          updateReadout();
+        });
+
+        // Update slider labels and live preview
+        const sliderMap = {
+          length1: 'label-length1',
+          mass1: 'label-mass1',
+          angle1: 'label-angle1',
+          length2: 'label-length2',
+          mass2: 'label-mass2',
+          angle2: 'label-angle2',
+          'gravity-dp': 'label-gravity-dp'
+        };
+
+        Object.entries(sliderMap).forEach(([sliderId, labelId]) => {
+          const slider = document.getElementById(sliderId);
+          const label = document.getElementById(labelId);
+
+          slider.addEventListener('input', () => {
+            const value = parseFloat(slider.value);
+            if (sliderId === 'gravity-dp') {
+              label.textContent = value.toFixed(1);
+            } else if (sliderId.includes('angle')) {
+              label.textContent = value.toFixed(0);
+            } else {
+              label.textContent = value.toFixed(1);
+            }
+            updatePreview();
+          });
+        });
+
+        // Initial render
+        createDoublePendulum();
+        render();
+        updateReadout();
+      })();
+    </script>
+  </body>
+</html>
